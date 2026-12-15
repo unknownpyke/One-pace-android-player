@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- straw hat silhouette -->
+    <path android:fillColor="#F2C14E" android:pathData="M54,36c-11,0 -18,7 -18,15l0,3l36,0l0,-3c0,-8 -7,-15 -18,-15z" />
+    <path android:fillColor="#C8102E" android:pathData="M36,50h36v5h-36z" />
+    <path android:fillColor="#F2C14E" android:pathData="M22,57c0,-3 14,-5 32,-5s32,2 32,5s-14,7 -32,7s-32,-4 -32,-7z" />
+    <!-- play triangle -->
+    <path android:fillColor="#FFFFFF" android:pathData="M49,68l12,6l-12,6z" />
+</vector>
