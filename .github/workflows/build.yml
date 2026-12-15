@@ -40,7 +40,9 @@ jobs:
         run: |
           chmod +x gradlew
           if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            # Tolerate CRLFs, spaces and certutil's -----BEGIN/END----- lines.
+            printf '%s' "$KEYSTORE_B64" | grep -v -- '-----' | tr -d ' \r\n\t' \
+              | base64 -d > "$RUNNER_TEMP/release.keystore"
             export SIGNING_KEYSTORE="$RUNNER_TEMP/release.keystore"
           else
             echo "::warning::No signing secrets set; the APK uses a throwaway key and won't update older installs."
