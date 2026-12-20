@@ -22,6 +22,12 @@
     });
     return out;
   };
+  // Language of a URL path such as /es-419/watch or /es-419/go/..., if it has one.
+  var pathLang = function (path) {
+    var seg = (path || '').split('/')[1] || '';
+    return /^[a-z]{2,3}([-_][A-Za-z0-9]{2,8})*$/.test(seg) && seg !== 'go' ? seg : null;
+  };
+  var pageLang = pathLang(location.pathname) || 'en';
   var links = function (root, owned) {
     var out = {};
     Array.prototype.forEach.call(root.querySelectorAll('a[href*="/go/"]'), function (a) {
@@ -29,7 +35,9 @@
       var u = new URL(a.href);
       var t = u.searchParams.get('type'), r = u.searchParams.get('res');
       if (!t || !r) return;
-      t = (u.searchParams.get('lang') || 'en') + '/' + t;
+      // A link with no lang= is in the page's own language, not always English.
+      var lang = u.searchParams.get('lang') || u.searchParams.get('language') || pathLang(u.pathname) || pageLang;
+      t = lang + '/' + t;
       out[t] = out[t] || [];
       if (out[t].indexOf(r) < 0) out[t].push(r);
     });

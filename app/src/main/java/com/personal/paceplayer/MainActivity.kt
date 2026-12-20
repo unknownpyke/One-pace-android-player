@@ -102,7 +102,7 @@ class MainActivity : Activity() {
                 }
                 return
             }
-            if (lang != "en" && translated == null && (userAsked || languageChanged)) {
+            if (lang != "en" && translated == null) {
                 Toast.makeText(this, "Couldn't load the ${Languages.name(lang)} page — showing English for now.", Toast.LENGTH_LONG).show()
             }
             val before = Catalog.arcs.sumOf { it.episodes.size }

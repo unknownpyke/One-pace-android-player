@@ -54,8 +54,23 @@ object Languages {
         "zh-Hans" to "简体中文",
         "zh-Hant" to "繁體中文",
     )
-    fun name(code: String) = all.firstOrNull { it.first == code }?.second ?: code
-    fun short(code: String) = code.substringBefore('-').uppercase()
+    fun name(code: String) = canonical(code).let { c -> all.firstOrNull { it.first == c }?.second ?: code }
+    fun short(code: String) = canonical(code).substringBefore('-').uppercase()
+
+    /**
+     * Maps a code as the site writes it ("es", "es_419", "ES-419") to one of ours
+     * ("es-419"). Unknown codes are returned unchanged.
+     */
+    fun canonical(code: String): String {
+        if (all.any { it.first == code }) return code
+        val norm = code.replace('_', '-').lowercase()
+        all.firstOrNull { it.first.lowercase() == norm }?.let { return it.first }
+        val base = norm.substringBefore('-')
+        val sameBase = all.filter { it.first.substringBefore('-').lowercase() == base }
+        return if (sameBase.size == 1) sameBase[0].first else code
+    }
+
+    fun same(a: String, b: String) = canonical(a) == canonical(b)
 }
 
 /** Kinds of release (the "type" in the site's links). */
@@ -74,6 +89,9 @@ object Versions {
         return "${Languages.name(lang)} · ${name(type)}"
     }
 
+    /** Our language code for a link key, e.g. "es/sub" → "es-419". */
+    fun langOf(key: String) = Languages.canonical(split(key).first)
+
     fun split(key: String): Pair<String, String> =
         if ('/' in key) key.substringBefore('/') to key.substringAfter('/') else "en" to key
 
@@ -85,7 +103,7 @@ object Versions {
         val langOrder = Languages.all.map { it.first }
         val typeOrder = all.map { it.first }
         return keys.sortedWith(compareBy(
-            { langOrder.indexOf(split(it).first).let { i -> if (i < 0) 99 else i } },
+            { langOrder.indexOf(langOf(it)).let { i -> if (i < 0) 99 else i } },
             { typeOrder.indexOf(split(it).second).let { i -> if (i < 0) 99 else i } },
         ))
     }
@@ -119,16 +137,20 @@ object Catalog {
         if (translated.isNullOrEmpty()) return base
         val tArcs = translated.associateBy { it.slug }
         val tEps = translated.flatMap { it.episodes }.associateBy { it.slug }
+        // If the translated page names things differently, fall back to matching by
+        // position, but only when the two lists have the same shape.
+        val sameShape = translated.size == base.size &&
+            translated.zip(base).all { (t, b) -> t.episodes.size == b.episodes.size }
         fun <T> pick(a: T?, b: T): T = if (a is String && a.isBlank()) b else a ?: b
-        val merged = base.map { arc ->
-            val t = tArcs[arc.slug]
+        val merged = base.mapIndexed { ai, arc ->
+            val t = tArcs[arc.slug] ?: if (sameShape) translated[ai] else null
             val title = pick(t?.title, arc.title)
             arc.copy(
                 title = title,
                 description = pick(t?.description, arc.description),
                 links = arc.links + t?.links.orEmpty(),
-                episodes = arc.episodes.map { ep ->
-                    val te = tEps[ep.slug]
+                episodes = arc.episodes.mapIndexed { ei, ep ->
+                    val te = tEps[ep.slug] ?: t?.takeIf { sameShape }?.episodes?.getOrNull(ei)
                     ep.copy(
                         arcTitle = title,
                         title = pick(te?.title, ep.title),
@@ -139,6 +161,7 @@ object Catalog {
             )
         }
         // Anything only the translated page has (unlikely) is kept too.
+        if (sameShape) return merged
         val known = base.map { it.slug }.toSet()
         return merged + translated.filter { it.slug !in known }
     }

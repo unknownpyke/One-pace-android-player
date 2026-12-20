@@ -146,7 +146,7 @@ class PlayerActivity : Activity() {
         val key = "${ep.slug}|$lang|$type|$res"
         linkKey = key
         val chosen = "${Languages.name(lang)} · ${Versions.name(type)} · ${res}p"
-        val note = if (lang != store.language || type != store.version) "\n($chosen — your choice isn't available for this episode)" else "\n$chosen"
+        val note = if (!Languages.same(lang, store.language) || type != store.version) "\n($chosen — your choice isn't available for this episode)" else "\n$chosen"
         showLoading("Loading ${ep.label}: ${ep.title}$note")
 
         val cached = if (forceFresh) null else store.cachedLink(key)

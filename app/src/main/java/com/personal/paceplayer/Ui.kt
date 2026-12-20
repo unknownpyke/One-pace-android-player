@@ -114,7 +114,7 @@ fun pickArcVersion(activity: Activity, arc: Arc, done: (SettingChange) -> Unit) 
     val store = App.store
     val keys = Versions.availableIn(arc)
     if (keys.isEmpty()) return
-    val current = "${store.language}/${store.version}"
+    val current = keys.indexOfFirst { Versions.langOf(it) == store.language && Versions.split(it).second == store.version }
     val labels = keys.map { k ->
         val eps = arc.episodes.count { it.links[k].orEmpty().isNotEmpty() }
         val count = if (arc.episodes.isEmpty() || eps == arc.episodes.size) "" else "  ($eps of ${arc.episodes.size} episodes)"
@@ -122,9 +122,10 @@ fun pickArcVersion(activity: Activity, arc: Arc, done: (SettingChange) -> Unit) 
     }.toTypedArray()
     dialog(activity)
         .setTitle("Available for ${arc.title}")
-        .setSingleChoiceItems(labels, keys.indexOf(current)) { d, which ->
+        .setSingleChoiceItems(labels, current) { d, which ->
             d.dismiss()
-            val (lang, type) = Versions.split(keys[which])
+            val lang = Versions.langOf(keys[which])
+            val type = Versions.split(keys[which]).second
             store.version = type
             if (lang != store.language) { store.language = lang; done(SettingChange.LANGUAGE) }
             else done(SettingChange.VERSION)
@@ -168,7 +169,7 @@ class ArcAdapter(
         h.image.loadArt(arc.image ?: arc.episodes.firstOrNull()?.image)
         h.title.text = arc.title
         val lang = store.language
-        val hasLang = lang != "en" && Versions.availableIn(arc).any { it.startsWith("$lang/") }
+        val hasLang = lang != "en" && Versions.availableIn(arc).any { Versions.langOf(it) == lang }
         h.sub.text = "ARC ${pos + 1}" + if (hasLang) "  ·  ${Languages.short(lang)}" else ""
         val watched = arc.episodes.count { store.isWatched(it.slug) }
         h.badge.visibility = View.VISIBLE

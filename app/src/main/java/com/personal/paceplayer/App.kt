@@ -59,15 +59,15 @@ class App : Application(), ImageLoaderFactory {
          */
         fun pickLink(links: Map<String, List<String>>, store: Store): Triple<String, String, String>? {
             fun has(k: String) = links[k].orEmpty().isNotEmpty()
-            val candidates = buildList {
-                for (lang in listOf(store.language, "en").distinct()) {
-                    add("$lang/${store.version}")
-                    add("$lang/sub")
-                    Versions.all.forEach { add("$lang/${it.first}") }
-                }
-                addAll(links.keys)
+            // Keys keep the site's own language code (for the /go/ link), so compare
+            // languages through Languages.canonical.
+            fun find(lang: String, type: String) = links.keys.firstOrNull {
+                has(it) && Versions.langOf(it) == lang && Versions.split(it).second == type
             }
-            val key = candidates.firstOrNull(::has) ?: return null
+            val key = listOf(store.language, "en").distinct().firstNotNullOfOrNull { lang ->
+                (listOf(store.version, "sub") + Versions.all.map { it.first })
+                    .firstNotNullOfOrNull { find(lang, it) }
+            } ?: links.keys.firstOrNull(::has) ?: return null
             val resList = links[key].orEmpty().mapNotNull { it.toIntOrNull() }.sorted()
             val want = store.resolution.toIntOrNull() ?: 1080
             val res = resList.lastOrNull { it <= want } ?: resList.firstOrNull() ?: return null
