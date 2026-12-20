@@ -28,6 +28,21 @@ class Store(private val ctx: Context) {
         get() = prefs.getBoolean("autonext", true)
         set(v) = prefs.edit().putBoolean("autonext", v).apply()
 
+    /** Skip opening: "off", "button" (▲ shows a Skip button) or "auto" (button, then automatic in that arc). */
+    var introMode: String
+        get() = prefs.getString("intro", "auto") ?: "auto"
+        set(v) = prefs.edit().putString("intro", v).apply()
+
+    /** How far the Skip button jumps, in seconds. */
+    var introSeconds: Int
+        get() = prefs.getInt("introLen", 90)
+        set(v) = prefs.edit().putInt("introLen", v).apply()
+
+    /** Where the opening starts in this arc's episodes (ms), learned from the Skip button; -1 if unknown. */
+    fun introStart(arcSlug: String) = prefs.getLong("introAt_$arcSlug", -1L)
+    fun setIntroStart(arcSlug: String, ms: Long) = prefs.edit().putLong("introAt_$arcSlug", ms).apply()
+    fun forgetIntro(arcSlug: String) = prefs.edit().remove("introAt_$arcSlug").apply()
+
     // ---- catalog cache ----
     private fun catalogFile(lang: String) = File(ctx.filesDir, "catalog_$lang.json")
     fun loadCatalog(lang: String): String? = catalogFile(lang).takeIf { it.exists() }?.readText()

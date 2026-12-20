@@ -9,6 +9,7 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -43,11 +44,50 @@ class PlayerActivity : Activity() {
     private var usedCachedLink = false
     private var retriedFresh = false
     private var countdown = 0
+    private lateinit var skipIntro: TextView
+    /** Opening already skipped (or dismissed) in the current episode. */
+    private var introDone = false
 
     private val main = Handler(Looper.getMainLooper())
     private val saver = object : Runnable {
         override fun run() { saveProgress(); main.postDelayed(this, 5000) }
     }
+    /** Shows the Skip opening button early in an episode, and skips by itself where it has learned to. */
+    private val introWatch = object : Runnable {
+        override fun run() {
+            main.postDelayed(this, 500)
+            val p = player ?: return
+            val store = App.store
+            val pos = p.currentPosition
+            val len = store.introSeconds * 1000L
+            val ready = p.playbackState == Player.STATE_READY && loading.visibility != View.VISIBLE
+            if (store.introMode == "off" || introDone || !ready || pos > INTRO_WINDOW_MS) {
+                skipIntro.visibility = View.GONE
+                return
+            }
+            val at = store.introStart(episode.arcSlug)
+            if (store.introMode == "auto" && at >= 0 && pos >= at - 500 && pos < at + len - 5_000) {
+                introDone = true
+                skipIntro.visibility = View.GONE
+                p.seekTo(at + len)
+                Toast.makeText(this@PlayerActivity, "Opening skipped (◀ to go back)", Toast.LENGTH_SHORT).show()
+                return
+            }
+            skipIntro.visibility = View.VISIBLE
+        }
+    }
+
+    private fun skipOpening() {
+        val p = player ?: return
+        val store = App.store
+        val pos = p.currentPosition
+        introDone = true
+        skipIntro.visibility = View.GONE
+        p.seekTo(pos + store.introSeconds * 1000L)
+        // Remember where this arc's opening starts, so later episodes skip it alone.
+        if (store.introMode == "auto") store.setIntroStart(episode.arcSlug, pos)
+    }
+
     private val tick = object : Runnable {
         override fun run() {
             if (countdown <= 0) { playNext(); return }
@@ -77,6 +117,8 @@ class PlayerActivity : Activity() {
         nextLabel = findViewById(R.id.nextLabel)
         nextTitle = findViewById(R.id.nextTitle)
         web = WebHelper(this, findViewById<FrameLayout>(R.id.root))
+        skipIntro = findViewById(R.id.skipIntro)
+        skipIntro.setOnClickListener { skipOpening() }
 
         playerView.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { v ->
             topInfo.visibility = v
@@ -94,11 +136,13 @@ class PlayerActivity : Activity() {
         val url = currentUrl
         if (url != null) play(url) else start(episode)
         main.post(saver)
+        main.post(introWatch)
     }
 
     override fun onStop() {
         super.onStop()
         main.removeCallbacks(saver)
+        main.removeCallbacks(introWatch)
         cancelNext()
         saveProgress()
         player?.release()
@@ -135,6 +179,7 @@ class PlayerActivity : Activity() {
 
     /** Finds the video file for [ep] (cached, or via the /go/ link) and plays it. */
     private fun start(ep: Episode, forceFresh: Boolean = false) {
+        if (!::episode.isInitialized || episode.slug != ep.slug) introDone = false
         episode = ep
         cancelNext()
         infoArc.text = "${ep.arcTitle} • Episode ${ep.number}".uppercase()
@@ -260,7 +305,11 @@ class PlayerActivity : Activity() {
                     if (p.isPlaying) p.pause() else p.play()
                     playerView.showController(); return true
                 }
-                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> { playerView.showController(); return true }
+                KeyEvent.KEYCODE_DPAD_UP -> {
+                    if (skipIntro.visibility == View.VISIBLE) skipOpening() else playerView.showController()
+                    return true
+                }
+                KeyEvent.KEYCODE_DPAD_DOWN -> { playerView.showController(); return true }
             }
         }
         if (event.keyCode == KeyEvent.KEYCODE_BACK && playerView.isControllerFullyVisible) {
@@ -270,5 +319,9 @@ class PlayerActivity : Activity() {
         return playerView.dispatchKeyEvent(event) || super.dispatchKeyEvent(event)
     }
 
-    companion object { const val EXTRA_EPISODE = "episode" }
+    companion object {
+        const val EXTRA_EPISODE = "episode"
+        /** The Skip opening button is offered during the first minutes only. */
+        const val INTRO_WINDOW_MS = 4 * 60_000L
+    }
 }

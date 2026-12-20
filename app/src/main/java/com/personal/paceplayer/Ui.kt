@@ -39,7 +39,14 @@ fun Episode.metaLine(): String = listOfNotNull(
 fun versionLabel(store: Store) =
     "${Languages.name(store.language)} · ${Versions.name(store.version)} · ${store.resolution}p"
 
-enum class SettingChange { LANGUAGE, VERSION, QUALITY, AUTOPLAY }
+enum class SettingChange { LANGUAGE, VERSION, QUALITY, AUTOPLAY, INTRO }
+
+val introModes = listOf(
+    "off" to "Off",
+    "button" to "Show a Skip button (press ▲)",
+    "auto" to "Skip button, then automatic for that arc",
+)
+fun introModeName(m: String) = introModes.firstOrNull { it.first == m }?.second ?: m
 
 private fun dialog(activity: Activity) =
     AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
@@ -52,6 +59,8 @@ fun showSettings(activity: Activity, changed: (SettingChange) -> Unit) {
         "Version:  ${Versions.name(store.version)}",
         "Quality:  ${store.resolution}p",
         "Autoplay next episode:  ${if (store.autoplayNext) "On" else "Off"}",
+        "Skip opening:  ${introModeName(store.introMode)}",
+        "Opening length:  ${store.introSeconds} s",
     )
     val reopen = { c: SettingChange -> changed(c); showSettings(activity, changed) }
     dialog(activity)
@@ -62,6 +71,8 @@ fun showSettings(activity: Activity, changed: (SettingChange) -> Unit) {
                 1 -> pickVersion(activity) { reopen(SettingChange.VERSION) }
                 2 -> pickQuality(activity) { reopen(SettingChange.QUALITY) }
                 3 -> { store.autoplayNext = !store.autoplayNext; reopen(SettingChange.AUTOPLAY) }
+                4 -> pickIntroMode(activity) { reopen(SettingChange.INTRO) }
+                5 -> pickIntroLength(activity) { reopen(SettingChange.INTRO) }
             }
         }
         .setNegativeButton("Close", null)
@@ -90,6 +101,28 @@ fun pickVersion(activity: Activity, done: () -> Unit) {
         .setTitle("Preferred version (falls back to subtitles if missing)")
         .setSingleChoiceItems(names, cur) { d, which ->
             store.version = Versions.all[which].first; d.dismiss(); done()
+        }
+        .show()
+}
+
+fun pickIntroMode(activity: Activity, done: () -> Unit) {
+    val store = App.store
+    dialog(activity)
+        .setTitle("Skip opening")
+        .setSingleChoiceItems(introModes.map { it.second }.toTypedArray(),
+            introModes.indexOfFirst { it.first == store.introMode }.coerceAtLeast(0)) { d, which ->
+            store.introMode = introModes[which].first; d.dismiss(); done()
+        }
+        .show()
+}
+
+fun pickIntroLength(activity: Activity, done: () -> Unit) {
+    val store = App.store
+    val opts = listOf(60, 75, 85, 90, 100, 110, 120)
+    dialog(activity)
+        .setTitle("Opening length (how far Skip jumps)")
+        .setSingleChoiceItems(opts.map { "$it s" }.toTypedArray(), opts.indexOf(store.introSeconds)) { d, which ->
+            store.introSeconds = opts[which]; d.dismiss(); done()
         }
         .show()
 }

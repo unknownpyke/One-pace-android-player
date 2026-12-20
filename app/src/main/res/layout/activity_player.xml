@@ -76,6 +76,15 @@
             android:visibility="gone" />
     </LinearLayout>
 
+    <TextView
+        android:id="@+id/skipIntro"
+        style="@style/Btn"
+        android:layout_gravity="bottom|end"
+        android:layout_margin="40dp"
+        android:background="@drawable/btn_primary"
+        android:text="▲  Skip opening"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/nextUp"
         android:layout_width="380dp"

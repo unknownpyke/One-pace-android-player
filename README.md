@@ -14,6 +14,7 @@ Using onepace.net in a TV browser with a remote is slow and fiddly. Pace Player 
 - **Player:** Left/Right skips 10 s, OK pauses, and Back hides the controls and then exits. It remembers where you stopped and counts down to the next episode, continuing into the next arc.
 - **All 17 site languages:** Español (Latinoamérica), Português (Brasil), Français, Deutsch, Italiano, Polski, Čeština, Suomi, Türkçe, Ελληνικά, Русский, עברית, العربية, 日本語, 简体中文 and 繁體中文, plus English. Titles and descriptions are translated, and each episode plays in your language when it exists there. Otherwise it falls back to English.
 - **Versions:** Subtitles, Dub, Dub + closed captions, or Dub + dubtitles, at 1080p, 720p or 480p.
+- **Skip opening:** in arcs that still have the opening (like Water 7), press ▲ or the *Skip opening* button during the first minutes to jump ahead (90 s by default, adjustable in Settings). After you use it once in an arc, later episodes of that arc skip it automatically, and ◀ takes you back. You can switch this to button-only or off in Settings.
 - **Episode options:** hold OK on an episode to mark it watched or unwatched, mark everything up to it as watched, or play it from the start.
 - **Always current:** new releases on onepace.net appear without an app update. Press Refresh to check right away.
 
