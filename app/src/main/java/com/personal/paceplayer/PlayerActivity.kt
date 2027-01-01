@@ -11,6 +11,7 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.annotation.OptIn
+import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
@@ -46,6 +47,7 @@ class PlayerActivity : Activity() {
     private var retriedFresh = false
     private var countdown = 0
     private lateinit var skipIntro: TextView
+    private lateinit var downloadBtn: TextView
     /** Opening already skipped (or dismissed) in the current episode. */
     private var introDone = false
 
@@ -118,13 +120,18 @@ class PlayerActivity : Activity() {
         nextLabel = findViewById(R.id.nextLabel)
         nextTitle = findViewById(R.id.nextTitle)
         web = WebHelper(this, findViewById<FrameLayout>(R.id.root))
+        downloadBtn = findViewById(R.id.download)
+        findViewById<View>(R.id.back).setOnClickListener { finish() }
+        downloadBtn.setOnClickListener { onDownloadClicked() }
         skipIntro = findViewById(R.id.skipIntro)
         skipIntro.setOnClickListener { skipOpening() }
 
         playerView.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { v ->
             topInfo.visibility = v
+            if (v == View.VISIBLE) updateDownloadButton()
         })
         playerView.controllerShowTimeoutMs = 4000
+        playerView.requestFocus()
         retry.setOnClickListener { retriedFresh = false; start(episode, forceFresh = true) }
         findViewById<View>(R.id.nextPlay).setOnClickListener { playNext() }
         findViewById<View>(R.id.nextCancel).setOnClickListener { cancelNext(); finish() }
@@ -174,7 +181,24 @@ class PlayerActivity : Activity() {
             }
             override fun onPlayerError(error: PlaybackException) = onError(error)
         })
-        playerView.player = p
+        // The player only ever holds one episode, so it greys out ⏮ / ⏭ by itself.
+        // This wrapper turns them on and makes them change episode.
+        playerView.player = object : ForwardingPlayer(p) {
+            override fun isCommandAvailable(command: Int): Boolean =
+                command == Player.COMMAND_SEEK_TO_NEXT || command == Player.COMMAND_SEEK_TO_PREVIOUS ||
+                    super.isCommandAvailable(command)
+
+            override fun getAvailableCommands(): Player.Commands =
+                super.getAvailableCommands().buildUpon()
+                    .add(Player.COMMAND_SEEK_TO_NEXT)
+                    .add(Player.COMMAND_SEEK_TO_PREVIOUS)
+                    .build()
+
+            override fun seekToNext() { playNext() }
+            override fun seekToNextMediaItem() { playNext() }
+            override fun seekToPrevious() { playPrevious() }
+            override fun seekToPreviousMediaItem() { playPrevious() }
+        }
         player = p
     }
 
@@ -268,10 +292,42 @@ class PlayerActivity : Activity() {
 
     private fun playNext() {
         val next = Catalog.next(episode.slug) ?: run { finish(); return }
+        saveProgress()
         cancelNext()
         currentUrl = null
         retriedFresh = false
         start(next)
+    }
+
+    /** ⏮: back to the start, or to the previous episode if already near the start. */
+    private fun playPrevious() {
+        val p = player ?: return
+        val prev = Catalog.previous(episode.slug)
+        if (p.currentPosition > 5_000 || prev == null) { p.seekTo(0); return }
+        saveProgress()
+        cancelNext()
+        currentUrl = null
+        retriedFresh = false
+        start(prev)
+    }
+
+    private fun updateDownloadButton() {
+        if (!::episode.isInitialized) return
+        downloadBtn.text = when (val s = Downloads.state(episode.slug)) {
+            Downloads.State.Done -> "✓  Downloaded"
+            is Downloads.State.Running -> "⬇  ${s.percent}%"
+            Downloads.State.Failed -> "⬇  Retry download"
+            Downloads.State.None -> "⬇  Download"
+        }
+    }
+
+    private fun onDownloadClicked() {
+        when (val s = Downloads.state(episode.slug)) {
+            Downloads.State.Done -> Toast.makeText(this, "Already downloaded: ${Downloads.label(episode.slug)}", Toast.LENGTH_SHORT).show()
+            is Downloads.State.Running -> Toast.makeText(this, "Downloading… ${s.percent}%", Toast.LENGTH_SHORT).show()
+            else -> Downloads.download(this, listOf(episode)) { updateDownloadButton() }
+        }
+        updateDownloadButton()
     }
 
     private fun cancelNext() {

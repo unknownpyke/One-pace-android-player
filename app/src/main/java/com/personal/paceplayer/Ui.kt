@@ -272,6 +272,10 @@ class EpisodeAdapter(
     var items: List<Episode> = emptyList()
         set(v) { field = v; notifyDataSetChanged() }
 
+    /** When not null, the list is in "choose episodes" mode and taps tick episodes. */
+    var selection: MutableSet<String>? = null
+        set(v) { field = v; notifyDataSetChanged() }
+
     override fun onCreateViewHolder(p: ViewGroup, t: Int) =
         EpisodeHolder(LayoutInflater.from(p.context).inflate(R.layout.item_episode, p, false))
 
@@ -283,7 +287,14 @@ class EpisodeAdapter(
         val watched = store.isWatched(ep.slug)
         val pm = store.progressPermille(ep.slug)
         h.image.loadArt(ep.image)
-        h.num.text = listOfNotNull("EPISODE ${ep.number}", ep.duration.takeIf { it.isNotBlank() }?.uppercase(),
+        val sel = selection
+        val tick = when {
+            sel == null -> null
+            Downloads.isDone(ep.slug) -> "✓"
+            ep.slug in sel -> "☑"
+            else -> "☐"
+        }
+        h.num.text = listOfNotNull(tick, "EPISODE ${ep.number}", ep.duration.takeIf { it.isNotBlank() }?.uppercase(),
             Downloads.tag(ep.slug).takeIf { it.isNotBlank() }).joinToString("  •  ")
         h.title.text = ep.title
         h.desc.text = ep.description
@@ -292,7 +303,7 @@ class EpisodeAdapter(
         h.badge.visibility = if (watched) View.VISIBLE else View.GONE
         h.progress.visibility = if (!watched && pm > 0) View.VISIBLE else View.GONE
         h.progress.progress = pm
-        h.itemView.alpha = if (watched) 0.75f else 1f
+        h.itemView.alpha = if (watched && sel == null) 0.75f else 1f
         h.itemView.zoomOnFocus(1.02f)
         h.itemView.setOnClickListener { onClick(ep) }
         h.itemView.setOnLongClickListener { onLongClick(ep); true }

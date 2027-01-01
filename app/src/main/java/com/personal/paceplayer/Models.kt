@@ -122,6 +122,13 @@ object Catalog {
         return null
     }
 
+    /** Episode before [slug], going back into the previous arc. */
+    fun previous(slug: String): Episode? {
+        val flat = arcs.flatMap { it.episodes }
+        val i = flat.indexOfFirst { it.slug == slug }
+        return if (i > 0) flat[i - 1] else null
+    }
+
     /** Episode that follows [slug], continuing into the next arc. */
     fun next(slug: String): Episode? {
         val flat = arcs.flatMap { it.episodes }

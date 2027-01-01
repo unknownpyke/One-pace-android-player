@@ -4,7 +4,9 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import android.widget.ImageView
+import android.widget.Toast
 import android.widget.TextView
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -16,7 +18,9 @@ class ArcActivity : Activity() {
     private lateinit var version: TextView
     private lateinit var watchedCount: TextView
     private lateinit var list: RecyclerView
-    private val adapter = EpisodeAdapter(onClick = ::playEpisode, onLongClick = ::episodeMenu)
+    private lateinit var selectDownload: TextView
+    private lateinit var selectCancel: TextView
+    private val adapter = EpisodeAdapter(onClick = ::onEpisodeClick, onLongClick = ::onEpisodeLongClick)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -35,6 +39,13 @@ class ArcActivity : Activity() {
         list.layoutManager = LinearLayoutManager(this)
         list.adapter = adapter
         adapter.items = arc.episodes
+
+        selectDownload = findViewById(R.id.selectDownload)
+        selectCancel = findViewById(R.id.selectCancel)
+        selectDownload.zoomOnFocus(1.04f)
+        selectCancel.zoomOnFocus(1.04f)
+        selectDownload.setOnClickListener { onSelectButton() }
+        selectCancel.setOnClickListener { endSelection() }
 
         play.zoomOnFocus(1.04f)
         version.zoomOnFocus(1.04f)
@@ -87,6 +98,61 @@ class ArcActivity : Activity() {
         }
         version.text = versionLabel(store)
         watchedCount.text = "$watched of ${arc.episodes.size} watched  •  Hold OK on an episode for more options"
+    }
+
+    private fun onEpisodeClick(ep: Episode) {
+        val sel = adapter.selection
+        if (sel == null) { playEpisode(ep); return }
+        if (Downloads.isDone(ep.slug)) {
+            Toast.makeText(this, "Already downloaded", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!sel.remove(ep.slug)) sel.add(ep.slug)
+        adapter.notifyItemChanged(arc.episodes.indexOf(ep))
+        updateSelectButton()
+    }
+
+    private fun onEpisodeLongClick(ep: Episode) {
+        if (adapter.selection != null) onEpisodeClick(ep) else episodeMenu(ep)
+    }
+
+    /** First press: start choosing. Then: download what was ticked. */
+    private fun onSelectButton() {
+        val sel = adapter.selection
+        if (sel == null) {
+            adapter.selection = mutableSetOf()
+            selectCancel.visibility = View.VISIBLE
+            updateSelectButton()
+            Toast.makeText(this, "Tap episodes to tick them, then press Download", Toast.LENGTH_SHORT).show()
+            list.requestFocus()
+            return
+        }
+        val chosen = arc.episodes.filter { it.slug in sel }
+        if (chosen.isEmpty()) {
+            Toast.makeText(this, "Tick at least one episode first", Toast.LENGTH_SHORT).show()
+            return
+        }
+        endSelection()
+        Downloads.download(this, chosen, ::refreshRows)
+    }
+
+    private fun endSelection() {
+        adapter.selection = null
+        selectCancel.visibility = View.GONE
+        updateSelectButton()
+    }
+
+    private fun updateSelectButton() {
+        val sel = adapter.selection
+        selectDownload.text = when {
+            sel == null -> "⬇  Choose episodes to download"
+            sel.isEmpty() -> "⬇  Download (0 selected)"
+            else -> "⬇  Download ${sel.size} selected (${App.store.downloadResolution}p)"
+        }
+    }
+
+    override fun onBackPressed() {
+        if (adapter.selection != null) endSelection() else super.onBackPressed()
     }
 
     private fun playEpisode(ep: Episode) {
