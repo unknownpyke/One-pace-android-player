@@ -132,6 +132,24 @@
                     android:layout_marginStart="-6dp"
                     android:clipToPadding="false"
                     android:visibility="gone" />
+                <TextView
+                    android:id="@+id/downloadsLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="18dp"
+                    android:text="Downloaded (watch offline)"
+                    android:textColor="@color/text"
+                    android:textSize="18sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/downloadsRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="-6dp"
+                    android:clipToPadding="false"
+                    android:visibility="gone" />
 
                 <TextView
                     android:layout_width="wrap_content"

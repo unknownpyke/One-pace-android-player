@@ -28,6 +28,11 @@ class Store(private val ctx: Context) {
         get() = prefs.getBoolean("autonext", true)
         set(v) = prefs.edit().putBoolean("autonext", v).apply()
 
+    /** Quality used for downloads (smaller files than streaming by default). */
+    var downloadResolution: String
+        get() = prefs.getString("dlres", "720") ?: "720"
+        set(v) = prefs.edit().putString("dlres", v).apply()
+
     /** Skip opening: "off", "button" (▲ shows a Skip button) or "auto" (button, then automatic in that arc). */
     var introMode: String
         get() = prefs.getString("intro", "auto") ?: "auto"

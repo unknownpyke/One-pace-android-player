@@ -61,6 +61,7 @@ fun showSettings(activity: Activity, changed: (SettingChange) -> Unit) {
         "Autoplay next episode:  ${if (store.autoplayNext) "On" else "Off"}",
         "Skip opening:  ${introModeName(store.introMode)}",
         "Opening length:  ${store.introSeconds} s",
+        "Download quality:  ${store.downloadResolution}p",
     )
     val reopen = { c: SettingChange -> changed(c); showSettings(activity, changed) }
     dialog(activity)
@@ -73,6 +74,7 @@ fun showSettings(activity: Activity, changed: (SettingChange) -> Unit) {
                 3 -> { store.autoplayNext = !store.autoplayNext; reopen(SettingChange.AUTOPLAY) }
                 4 -> pickIntroMode(activity) { reopen(SettingChange.INTRO) }
                 5 -> pickIntroLength(activity) { reopen(SettingChange.INTRO) }
+                6 -> pickDownloadQuality(activity) { reopen(SettingChange.QUALITY) }
             }
         }
         .setNegativeButton("Close", null)
@@ -123,6 +125,17 @@ fun pickIntroLength(activity: Activity, done: () -> Unit) {
         .setTitle("Opening length (how far Skip jumps)")
         .setSingleChoiceItems(opts.map { "$it s" }.toTypedArray(), opts.indexOf(store.introSeconds)) { d, which ->
             store.introSeconds = opts[which]; d.dismiss(); done()
+        }
+        .show()
+}
+
+fun pickDownloadQuality(activity: Activity, done: () -> Unit) {
+    val store = App.store
+    val opts = arrayOf("1080", "720", "480")
+    dialog(activity)
+        .setTitle("Download quality (about 0.5 / 0.25 / 0.15 GB per episode)")
+        .setSingleChoiceItems(opts.map { "${it}p" }.toTypedArray(), opts.indexOf(store.downloadResolution).coerceAtLeast(0)) { d, which ->
+            store.downloadResolution = opts[which]; d.dismiss(); done()
         }
         .show()
 }
@@ -217,6 +230,7 @@ class ArcAdapter(
 class ContinueAdapter(
     private val onFocus: (Episode) -> Unit,
     private val onClick: (Episode) -> Unit,
+    private val badge: String = "UP NEXT",
 ) : RecyclerView.Adapter<CardHolder>() {
     var items: List<Episode> = emptyList()
         set(v) { field = v; notifyDataSetChanged() }
@@ -233,7 +247,7 @@ class ContinueAdapter(
         h.title.text = ep.title
         h.sub.text = "${ep.arcTitle} · ${ep.label}".uppercase()
         h.badge.visibility = if (pm == 0) View.VISIBLE else View.GONE
-        h.badge.text = "UP NEXT"
+        h.badge.text = badge
         h.progress.visibility = if (pm > 0) View.VISIBLE else View.GONE
         h.progress.progress = pm
         h.itemView.zoomOnFocus { if (it) onFocus(ep) }
@@ -269,7 +283,8 @@ class EpisodeAdapter(
         val watched = store.isWatched(ep.slug)
         val pm = store.progressPermille(ep.slug)
         h.image.loadArt(ep.image)
-        h.num.text = listOfNotNull("EPISODE ${ep.number}", ep.duration.takeIf { it.isNotBlank() }?.uppercase()).joinToString("  •  ")
+        h.num.text = listOfNotNull("EPISODE ${ep.number}", ep.duration.takeIf { it.isNotBlank() }?.uppercase(),
+            Downloads.tag(ep.slug).takeIf { it.isNotBlank() }).joinToString("  •  ")
         h.title.text = ep.title
         h.desc.text = ep.description
         h.desc.visibility = if (ep.description.isBlank()) View.GONE else View.VISIBLE

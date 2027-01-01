@@ -97,10 +97,18 @@ class ArcActivity : Activity() {
     private fun episodeMenu(ep: Episode) {
         val store = App.store
         val watched = store.isWatched(ep.slug)
+        val rest = arc.episodes.dropWhile { it.slug != ep.slug }
+        val dl = Downloads.state(ep.slug)
         val options = arrayOf(
             "Play from the beginning",
             if (watched) "Mark as not watched" else "Mark as watched",
             "Mark everything up to here as watched",
+            when (dl) {
+                Downloads.State.Done -> "Delete download"
+                is Downloads.State.Running -> "Cancel download (${dl.percent}%)"
+                else -> "Download for offline (${store.downloadResolution}p)"
+            },
+            "Download this and the rest of the arc (${rest.size} episodes)",
         )
         AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
             .setTitle("E${ep.number}: ${ep.title}")
@@ -109,12 +117,30 @@ class ArcActivity : Activity() {
                     0 -> { store.clearProgress(ep.slug); playEpisode(ep) }
                     1 -> if (watched) store.clearProgress(ep.slug) else store.markWatched(ep.slug)
                     2 -> arc.episodes.takeWhile { it.slug != ep.slug }.plus(ep).forEach { store.markWatched(it.slug) }
+                    3 -> if (dl == Downloads.State.Done || dl is Downloads.State.Running) Downloads.delete(ep.slug)
+                         else Downloads.download(this, listOf(ep), ::refreshRows)
+                    4 -> Downloads.download(this, rest, ::refreshRows)
                 }
                 adapter.notifyItemRangeChanged(0, adapter.itemCount)
                 updateButtons()
             }
             .show()
     }
+
+    private fun refreshRows() {
+        if (!isFinishing) adapter.notifyItemRangeChanged(0, adapter.itemCount)
+    }
+
+    /** Keeps the download percentages on the list fresh while this screen is open. */
+    private val ticker = object : Runnable {
+        override fun run() {
+            if (arc.episodes.any { Downloads.state(it.slug) is Downloads.State.Running }) refreshRows()
+            list.postDelayed(this, 3000)
+        }
+    }
+
+    override fun onStart() { super.onStart(); if (::list.isInitialized) list.post(ticker) }
+    override fun onStop() { if (::list.isInitialized) list.removeCallbacks(ticker); super.onStop() }
 
     companion object { const val EXTRA_ARC = "arc" }
 }

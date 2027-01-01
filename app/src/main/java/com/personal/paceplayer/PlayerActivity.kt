@@ -16,6 +16,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -162,7 +163,7 @@ class PlayerActivity : Activity() {
             .setConnectTimeoutMs(20_000)
             .setReadTimeoutMs(30_000)
         val p = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(http))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http)))
             .setSeekBackIncrementMs(10_000)
             .setSeekForwardIncrementMs(10_000)
             .build()
@@ -185,6 +186,15 @@ class PlayerActivity : Activity() {
         infoArc.text = "${ep.arcTitle} • Episode ${ep.number}".uppercase()
         infoTitle.text = ep.title
         val store = App.store
+        // A downloaded copy plays without internet.
+        val local = Downloads.localUri(ep.slug)
+        if (local != null) {
+            linkKey = "local|${ep.slug}"
+            usedCachedLink = false
+            showLoading("Loading ${ep.label}: ${ep.title}\n${Downloads.label(ep.slug)} · downloaded")
+            play(local)
+            return
+        }
         val pick = App.pickLink(ep.links, store)
         if (pick == null) { showError("This episode has no video available yet."); return }
         val (lang, type, res) = pick

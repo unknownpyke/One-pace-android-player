@@ -57,7 +57,7 @@ class App : Application(), ImageLoaderFactory {
          * (preferred kind, then subtitles, then anything), then English the same way.
          * Returns (lang, type, res).
          */
-        fun pickLink(links: Map<String, List<String>>, store: Store): Triple<String, String, String>? {
+        fun pickLink(links: Map<String, List<String>>, store: Store, resolution: String = store.resolution): Triple<String, String, String>? {
             fun has(k: String) = links[k].orEmpty().isNotEmpty()
             // Keys keep the site's own language code (for the /go/ link), so compare
             // languages through Languages.canonical.
@@ -69,7 +69,7 @@ class App : Application(), ImageLoaderFactory {
                     .firstNotNullOfOrNull { find(lang, it) }
             } ?: links.keys.firstOrNull(::has) ?: return null
             val resList = links[key].orEmpty().mapNotNull { it.toIntOrNull() }.sorted()
-            val want = store.resolution.toIntOrNull() ?: 1080
+            val want = resolution.toIntOrNull() ?: 1080
             val res = resList.lastOrNull { it <= want } ?: resList.firstOrNull() ?: return null
             val (lang, type) = Versions.split(key)
             return Triple(lang, type, res.toString())

@@ -20,6 +20,8 @@ class MainActivity : Activity() {
     private lateinit var heroDesc: TextView
     private lateinit var continueLabel: TextView
     private lateinit var continueRow: RecyclerView
+    private lateinit var downloadsLabel: TextView
+    private lateinit var downloadsRow: RecyclerView
     private lateinit var arcRow: RecyclerView
     private lateinit var loading: View
     private lateinit var status: TextView
@@ -27,6 +29,7 @@ class MainActivity : Activity() {
 
     private val arcAdapter = ArcAdapter(onFocus = ::showArcHero, onClick = ::openArc)
     private val continueAdapter = ContinueAdapter(onFocus = ::showEpisodeHero, onClick = ::play)
+    private val downloadsAdapter = ContinueAdapter(onFocus = ::showEpisodeHero, onClick = ::play, badge = "⬇ OFFLINE")
     private var refreshing = false
     private var firstRender = true
     private var loadedLanguage = App.store.language
@@ -52,6 +55,10 @@ class MainActivity : Activity() {
         arcRow.adapter = arcAdapter
         continueRow.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
         continueRow.adapter = continueAdapter
+        downloadsLabel = findViewById(R.id.downloadsLabel)
+        downloadsRow = findViewById(R.id.downloadsRow)
+        downloadsRow.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
+        downloadsRow.adapter = downloadsAdapter
 
         findViewById<View>(R.id.settings).setOnClickListener { openSettings() }
         findViewById<View>(R.id.refresh).setOnClickListener { refresh(userAsked = true) }
@@ -168,6 +175,12 @@ class MainActivity : Activity() {
         val vis = if (items.isEmpty()) View.GONE else View.VISIBLE
         continueLabel.visibility = vis
         continueRow.visibility = vis
+        val offline = Downloads.all().filter(Downloads::isDone).mapNotNull(Catalog::episode)
+            .sortedWith(compareBy({ e -> Catalog.arcs.indexOfFirst { it.slug == e.arcSlug } }, { it.number }))
+        downloadsAdapter.items = offline
+        val dvis = if (offline.isEmpty()) View.GONE else View.VISIBLE
+        downloadsLabel.visibility = dvis
+        downloadsRow.visibility = dvis
     }
 
     private fun showArcHero(arc: Arc) {
