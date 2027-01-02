@@ -68,6 +68,7 @@ class Store(private val ctx: Context) {
 
     fun saveProgress(slug: String, pos: Long, dur: Long) {
         progress.edit()
+            .remove("x_$slug")
             .putLong("p_$slug", pos)
             .putLong("d_$slug", dur)
             .putLong("t_$slug", System.currentTimeMillis())
@@ -85,8 +86,37 @@ class Store(private val ctx: Context) {
         return position(slug) >= d * 0.92 || d - position(slug) < 90_000
     }
 
+    /** Also leaves a dated note, so syncing spreads the reset instead of bringing the old progress back. */
     fun clearProgress(slug: String) =
-        progress.edit().remove("p_$slug").remove("d_$slug").remove("t_$slug").apply()
+        progress.edit().remove("p_$slug").remove("d_$slug").remove("t_$slug")
+            .putLong("x_$slug", System.currentTimeMillis()).apply()
+
+    /** All progress as {slug: {p, d, t}} or, for a reset episode, {slug: {x: 1, t}}. For syncing. */
+    fun exportProgress(): org.json.JSONObject {
+        val out = org.json.JSONObject()
+        for ((k, v) in progress.all) {
+            if (v !is Long) continue
+            val slug = k.substring(2)
+            when {
+                k.startsWith("t_") -> out.put(slug, org.json.JSONObject()
+                    .put("p", position(slug)).put("d", duration(slug)).put("t", v))
+                k.startsWith("x_") && !progress.contains("t_$slug") ->
+                    out.put(slug, org.json.JSONObject().put("x", 1).put("t", v))
+            }
+        }
+        return out
+    }
+
+    /** Writes one synced entry exactly as given (keeping its time). */
+    fun importProgress(slug: String, e: org.json.JSONObject) {
+        val ed = progress.edit()
+        if (e.optInt("x") == 1) {
+            ed.remove("p_$slug").remove("d_$slug").remove("t_$slug").putLong("x_$slug", e.optLong("t"))
+        } else {
+            ed.remove("x_$slug").putLong("p_$slug", e.optLong("p")).putLong("d_$slug", e.optLong("d")).putLong("t_$slug", e.optLong("t"))
+        }
+        ed.apply()
+    }
 
     fun markWatched(slug: String) {
         val d = duration(slug).takeIf { it > 0 } ?: 1L

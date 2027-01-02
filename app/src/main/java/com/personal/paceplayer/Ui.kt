@@ -8,6 +8,7 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
+import android.widget.Toast
 import androidx.recyclerview.widget.RecyclerView
 import coil.load
 
@@ -39,7 +40,7 @@ fun Episode.metaLine(): String = listOfNotNull(
 fun versionLabel(store: Store) =
     "${Languages.name(store.language)} · ${Versions.name(store.version)} · ${store.resolution}p"
 
-enum class SettingChange { LANGUAGE, VERSION, QUALITY, AUTOPLAY, INTRO }
+enum class SettingChange { LANGUAGE, VERSION, QUALITY, AUTOPLAY, INTRO, SYNC }
 
 val introModes = listOf(
     "off" to "Off",
@@ -62,6 +63,7 @@ fun showSettings(activity: Activity, changed: (SettingChange) -> Unit) {
         "Skip opening:  ${introModeName(store.introMode)}",
         "Opening length:  ${store.introSeconds} s",
         "Download quality:  ${store.downloadResolution}p",
+        "Sync with Google:  ${Sync.email ?: if (Sync.signedIn) "On" else "Off"}",
     )
     val reopen = { c: SettingChange -> changed(c); showSettings(activity, changed) }
     dialog(activity)
@@ -75,6 +77,7 @@ fun showSettings(activity: Activity, changed: (SettingChange) -> Unit) {
                 4 -> pickIntroMode(activity) { reopen(SettingChange.INTRO) }
                 5 -> pickIntroLength(activity) { reopen(SettingChange.INTRO) }
                 6 -> pickDownloadQuality(activity) { reopen(SettingChange.QUALITY) }
+                7 -> showSync(activity) { reopen(SettingChange.SYNC) }
             }
         }
         .setNegativeButton("Close", null)
@@ -127,6 +130,49 @@ fun pickIntroLength(activity: Activity, done: () -> Unit) {
             store.introSeconds = opts[which]; d.dismiss(); done()
         }
         .show()
+}
+
+/** Google account sync: sign in with a code, sync now, or sign out. */
+fun showSync(activity: Activity, done: () -> Unit) {
+    if (!Sync.configured) {
+        dialog(activity).setTitle("Sync with Google")
+            .setMessage("This build has no Google sign-in set up yet (GOOGLE_CLIENT_ID is missing).")
+            .setPositiveButton("OK", null).show()
+        return
+    }
+    if (Sync.signedIn) {
+        val last = Sync.lastSync.takeIf { it > 0 }?.let {
+            android.text.format.DateUtils.getRelativeTimeSpanString(it).toString()
+        } ?: "not yet"
+        dialog(activity).setTitle("Sync with Google")
+            .setMessage("Signed in as ${Sync.email ?: "your Google account"}.\n\nWatched episodes and where you stopped are shared by every device signed in to this account.\n\nLast synced: $last")
+            .setPositiveButton("Sync now") { _, _ ->
+                Toast.makeText(activity, "Syncing…", Toast.LENGTH_SHORT).show()
+                Sync.syncNow { done() }
+            }
+            .setNegativeButton("Sign out") { _, _ -> Sync.signOut(); done() }
+            .setNeutralButton("Close", null)
+            .show()
+        return
+    }
+    val waiting = dialog(activity).setTitle("Sign in with Google")
+        .setMessage("Getting a sign-in code…")
+        .setNegativeButton("Cancel") { _, _ -> Sync.cancelSignIn() }
+        .setOnCancelListener { Sync.cancelSignIn() }
+        .show()
+    Sync.signIn(
+        onCode = { code ->
+            if (activity.isFinishing) return@signIn
+            waiting.setMessage("On your phone or computer, open\n\n${code.url}\n\nand enter this code:\n\n${code.userCode}\n\nThis screen continues by itself once you allow access.")
+            waiting.getButton(android.content.DialogInterface.BUTTON_POSITIVE)?.visibility = View.GONE
+        },
+        onDone = { error ->
+            if (activity.isFinishing) return@signIn
+            waiting.dismiss()
+            Toast.makeText(activity, error ?: "Signed in. Your progress will now sync.", Toast.LENGTH_LONG).show()
+            done()
+        },
+    )
 }
 
 fun pickDownloadQuality(activity: Activity, done: () -> Unit) {

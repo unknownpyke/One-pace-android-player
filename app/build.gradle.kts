@@ -11,9 +11,14 @@ android {
         applicationId = "com.personal.paceplayer"
         minSdk = 23
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.5"
+        versionCode = 7
+        versionName = "1.6"
+        // Google sign-in for progress sync ("TVs and Limited Input devices" OAuth client).
+        // Comes from GitHub secrets in CI; without them the sync option says it isn't set up.
+        buildConfigField("String", "GOOGLE_CLIENT_ID", "\"${System.getenv("GOOGLE_CLIENT_ID").orEmpty().trim()}\"")
+        buildConfigField("String", "GOOGLE_CLIENT_SECRET", "\"${System.getenv("GOOGLE_CLIENT_SECRET").orEmpty().trim()}\"")
     }
+    buildFeatures { buildConfig = true }
 
     // Release signing comes from environment variables (GitHub secrets in CI).
     // Without them, release builds fall back to the debug key so local builds still work.

@@ -53,7 +53,12 @@ class PlayerActivity : Activity() {
 
     private val main = Handler(Looper.getMainLooper())
     private val saver = object : Runnable {
-        override fun run() { saveProgress(); main.postDelayed(this, 5000) }
+        private var n = 0
+        override fun run() {
+            saveProgress()
+            if (++n % 36 == 0) Sync.syncNow() // every 3 minutes while watching
+            main.postDelayed(this, 5000)
+        }
     }
     /** Shows the Skip opening button early in an episode, and skips by itself where it has learned to. */
     private val introWatch = object : Runnable {
@@ -153,6 +158,7 @@ class PlayerActivity : Activity() {
         main.removeCallbacks(introWatch)
         cancelNext()
         saveProgress()
+        Sync.syncNow()
         player?.release()
         player = null
     }

@@ -66,6 +66,9 @@ class ArcActivity : Activity() {
         if (::play.isInitialized) {
             adapter.notifyItemRangeChanged(0, adapter.itemCount)
             updateButtons()
+            Sync.syncNow { changed ->
+                if (changed && !isFinishing) { adapter.notifyItemRangeChanged(0, adapter.itemCount); updateButtons() }
+            }
         }
     }
 

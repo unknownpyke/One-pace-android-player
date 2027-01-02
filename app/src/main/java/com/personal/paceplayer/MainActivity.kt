@@ -79,6 +79,13 @@ class MainActivity : Activity() {
             arcAdapter.notifyItemRangeChanged(0, arcAdapter.itemCount)
             updateContinueRow()
         }
+        // Pick up progress made on other devices.
+        Sync.syncNow { changed ->
+            if (changed && !isFinishing && Catalog.arcs.isNotEmpty()) {
+                arcAdapter.notifyItemRangeChanged(0, arcAdapter.itemCount)
+                updateContinueRow()
+            }
+        }
     }
 
     override fun onDestroy() {
